@@ -12,53 +12,102 @@ header p { margin: 0.4em 0; }
 header a { color: #0b5394; }
 #count { font-weight: bold; }
 main { max-width: 760px; margin: 0 auto; padding: 1em; }
-article.entry { background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 1em 1.2em; margin: 0 0 1.2em; }
-article.entry h2 { margin: 0 0 0.5em; font-size: 1.15em; }
-article.entry p { margin: 0.5em 0; }
-article.entry .label { font-weight: bold; }
+article.question { background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 1em 1.2em; margin: 0 0 1.2em; }
+article.question p { margin: 0.5em 0; }
+article.question ul { margin: 0.5em 0; padding-left: 1.5em; }
+article.question li { margin: 0.25em 0; }
+article.question details { margin-top: 0.5em; }
+article.question summary { cursor: pointer; font-weight: bold; color: #0b5394; }
 </style>
 </head>
 <body>
 <header>
 <h1>NREMT #2 — Airway, Respiration &amp; Ventilation</h1>
 <p><a href="https://study.pocketprep.com/quiz/KpSBjP6fGo">Pocket Prep review page</a> &nbsp;|&nbsp; <a href="https://damonigraham427-ship-it.github.io/exams/exams.html">&larr; Exams</a></p>
-<p id="count">Loading entries&hellip;</p>
+<p id="count">Loading questions&hellip;</p>
 </header>
-<main id="entries"></main>
+<main id="questions"></main>
 <script>
-fetch('data.md')
-  .then(function (r) { if (!r.ok) throw new Error('Could not load data.md (HTTP ' + r.status + ')'); return r.text(); })
+fetch('questions.md')
+  .then(function (r) { if (!r.ok) throw new Error('Could not load questions.md (HTTP ' + r.status + ')'); return r.text(); })
   .then(function (text) {
-    var chunks = text.split(/(?=^\s*\d+\s*\|\s*Scenario:)/m);
-    var entries = [];
-    chunks.forEach(function (chunk) {
-      var m = chunk.match(/^\s*(\d+)\s*\|\s*Scenario:\s*([\s\S]*?)\s*\|\s*Tests:\s*([\s\S]*?)\s*\|\s*Correct:\s*([\s\S]*?)\s*\|\s*Point:\s*([\s\S]*?)\s*$/);
-      if (m) entries.push({ num: m[1], scenario: m[2].trim(), tests: m[3].trim(), correct: m[4].trim(), point: m[5].trim() });
+    var blocks = text.split(/\n\s*\n/);
+    var questions = [];
+    blocks.forEach(function (block) {
+      var lines = block.split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l.length > 0; });
+      if (!lines.length) return;
+      var head = lines[0].match(/^Q(\d+)\.\s*(.*)$/);
+      if (!head) return;
+      var num = head[1];
+      var stem = head[2];
+      var choices = [];
+      var answer = '';
+      var point = '';
+      var i;
+      for (i = 1; i < lines.length; i++) {
+        var cm = lines[i].match(/^([A-E])\.\s*(.*)$/);
+        if (cm) { choices.push({ letter: cm[1], text: cm[2] }); continue; }
+        var am = lines[i].match(/^Answer:\s*(.*)$/);
+        if (am) { answer = am[1]; continue; }
+        var pm = lines[i].match(/^Point:\s*(.*)$/);
+        if (pm) { point = pm[1]; continue; }
+        if (point) { point += ' ' + lines[i]; }
+        else if (answer) { answer += ' ' + lines[i]; }
+        else if (choices.length) { choices[choices.length - 1].text += ' ' + lines[i]; }
+        else { stem += ' ' + lines[i]; }
+      }
+      if (!choices.length) {
+        var joined = lines.join(' ');
+        var am2 = joined.match(/Answer:\s*([A-E](?:\s*,\s*[A-E])*)/);
+        var pm2 = joined.match(/Point:\s*(.*)$/);
+        if (am2) answer = am2[1];
+        if (pm2) point = pm2[1];
+        var before = joined.split(/\sAnswer:/)[0];
+        var parts = before.split(/\s(?=[A-E]\.\s)/);
+        if (parts.length > 1) {
+          stem = parts[0].replace(/^Q\d+\.\s*/, '');
+          parts.slice(1).forEach(function (p) { var m2 = p.match(/^([A-E])\.\s*(.*)$/); if (m2) choices.push({ letter: m2[1], text: m2[2] }); });
+        }
+      }
+      if (choices.length && answer) questions.push({ num: num, stem: stem, choices: choices, answer: answer, point: point });
     });
-    entries.sort(function (a, b) { return Number(a.num) - Number(b.num); });
-    var main = document.getElementById('entries');
-    entries.forEach(function (e) {
+    questions.sort(function (a, b) { return Number(a.num) - Number(b.num); });
+    var main = document.getElementById('questions');
+    questions.forEach(function (q) {
       var art = document.createElement('article');
-      art.className = 'entry';
-      art.id = 'entry-' + e.num;
-      var h = document.createElement('h2');
-      h.textContent = '#' + e.num;
-      art.appendChild(h);
-      [['Scenario', e.scenario], ['Tests', e.tests], ['Correct', e.correct], ['Point', e.point]].forEach(function (pair) {
-        var p = document.createElement('p');
-        var label = document.createElement('span');
-        label.className = 'label';
-        label.textContent = pair[0] + ': ';
-        p.appendChild(label);
-        p.appendChild(document.createTextNode(pair[1]));
-        art.appendChild(p);
+      art.className = 'question';
+      art.id = 'question-' + q.num;
+      var p = document.createElement('p');
+      var strong = document.createElement('strong');
+      strong.textContent = 'Q' + q.num + '. ' + q.stem;
+      p.appendChild(strong);
+      art.appendChild(p);
+      var ul = document.createElement('ul');
+      q.choices.forEach(function (c) {
+        var li = document.createElement('li');
+        li.textContent = c.letter + '. ' + c.text;
+        ul.appendChild(li);
       });
+      art.appendChild(ul);
+      var details = document.createElement('details');
+      var summary = document.createElement('summary');
+      summary.textContent = 'Answer';
+      details.appendChild(summary);
+      var ap = document.createElement('p');
+      ap.textContent = 'Answer: ' + q.answer;
+      details.appendChild(ap);
+      if (q.point) {
+        var pp = document.createElement('p');
+        pp.textContent = 'Point: ' + q.point;
+        details.appendChild(pp);
+      }
+      art.appendChild(details);
       main.appendChild(art);
     });
-    document.getElementById('count').textContent = entries.length + ' entries';
+    document.getElementById('count').textContent = questions.length + ' questions';
   })
   .catch(function (err) {
-    document.getElementById('count').textContent = 'Could not load entries: ' + err.message;
+    document.getElementById('count').textContent = 'Could not load questions: ' + err.message;
   });
 </script>
 </body>
