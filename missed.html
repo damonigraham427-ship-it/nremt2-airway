@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Missed questions — NREMT #2 Airway, Respiration &amp; Ventilation</title>
+<style>
+body { font-family: Georgia, 'Times New Roman', serif; line-height: 1.6; color: #1a1a1a; background: #fdfdf8; margin: 0; padding: 0; }
+header { max-width: 760px; margin: 0 auto; padding: 2em 1em 1em; border-bottom: 2px solid #333; }
+h1 { font-size: 1.6em; margin: 0 0 0.4em; line-height: 1.3; }
+header p { margin: 0.4em 0; }
+header a { color: #0b5394; }
+#count { font-weight: bold; }
+#progress { max-width: 760px; margin: 0 auto; padding: 0.5em 1em 0; font-weight: bold; }
+#reset-row { max-width: 760px; margin: 0 auto; padding: 0.5em 1em 0; }
+#reset-test { padding: 0.5em 1em; font-size: 1em; cursor: pointer; background: #0b5394; color: #fff; border: 1px solid #0b5394; border-radius: 6px; font-family: inherit; }
+#formats-progress { max-width: 760px; margin: 0 auto; padding: 0.5em 1em 0; font-weight: bold; }
+section#formats { max-width: 760px; margin: 0 auto; padding: 1em; }
+section#formats h2 { font-size: 1.4em; margin: 0 0 0.5em; }
+.fmt-row { margin: 0.5em 0; }
+.fmt-row p { margin: 0.25em 0; }
+.fmt-opts { display: flex; flex-wrap: wrap; gap: 0.5em; }
+.fmt-opt { background: #fff; border: 1px solid #999; border-radius: 6px; padding: 0.5em 0.8em; cursor: pointer; font-family: inherit; font-size: 1em; line-height: 1.5; color: #1a1a1a; }
+.fmt-opt:hover:not(:disabled) { border-color: #0b5394; background: #f0f6fb; }
+.fmt-opt:disabled { cursor: default; opacity: 1; }
+.fmt-opt.selected { border-color: #0b5394; background: #dbeafe; outline: 2px solid #0b5394; }
+.fmt-opt.correct { background: #c8e6c9; border-color: #2e7d32; color: #1b5e20; }
+.fmt-opt.incorrect { background: #ffcdd2; border-color: #c62828; color: #7f0000; }
+.fmt-opt.correct-outline { outline: 3px solid #2e7d32; outline-offset: 1px; background: #e8f5e9; }
+.fmt-pool { display: flex; flex-wrap: wrap; gap: 0.5em; margin: 0.5em 0; }
+.fmt-chip { background: #fff; border: 1px solid #999; border-radius: 6px; padding: 0.5em 0.8em; cursor: pointer; font-family: inherit; font-size: 1em; line-height: 1.5; color: #1a1a1a; text-align: left; }
+.fmt-chip:hover:not(:disabled) { border-color: #0b5394; background: #f0f6fb; }
+.fmt-chip:disabled { cursor: default; opacity: 1; }
+.fmt-chip.selected { border-color: #0b5394; background: #dbeafe; outline: 2px solid #0b5394; }
+.fmt-chip.correct { background: #c8e6c9; border-color: #2e7d32; color: #1b5e20; }
+.fmt-chip.incorrect { background: #ffcdd2; border-color: #c62828; color: #7f0000; }
+.fmt-list { margin: 0.5em 0; }
+.fmt-list li { margin: 0.25em 0; }
+.fmt-list li button { background: #fff; border: 1px solid #999; border-radius: 6px; padding: 0.4em 0.7em; cursor: pointer; font-family: inherit; font-size: 1em; line-height: 1.5; color: #1a1a1a; text-align: left; }
+.fmt-list li button:hover:not(:disabled) { border-color: #0b5394; background: #f0f6fb; }
+.fmt-list li button:disabled { cursor: default; opacity: 1; }
+.fmt-list li.correct button { background: #c8e6c9; border-color: #2e7d32; color: #1b5e20; }
+.fmt-list li.incorrect button { background: #ffcdd2; border-color: #c62828; color: #7f0000; }
+.fmt-box { border: 1px solid #999; border-radius: 6px; padding: 0.5em 0.8em; margin: 0.5em 0; min-height: 3em; background: #fff; }
+.fmt-box h3 { font-size: 1em; margin: 0 0 0.5em; }
+.fmt-box .fmt-chip { margin: 0.25em 0.25em 0.25em 0; }
+.fmt-result { font-weight: bold; margin-top: 0.5em; }
+.fmt-answer { margin-top: 0.5em; }
+main { max-width: 760px; margin: 0 auto; padding: 1em; }
+article.question { background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 1em 1.2em; margin: 0 0 1.2em; }
+article.question p { margin: 0.5em 0; }
+article.question h2 { font-size: 1.15em; margin: 0 0 0.5em; }
+.choice { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid #999; border-radius: 6px; padding: 0.6em 0.8em; margin: 0.25em 0; cursor: pointer; font-family: inherit; font-size: 1em; line-height: 1.5; color: #1a1a1a; }
+.choice:hover:not(:disabled) { border-color: #0b5394; background: #f0f6fb; }
+.choice:disabled { cursor: default; opacity: 1; }
+.choice.selected { border-color: #0b5394; background: #dbeafe; outline: 2px solid #0b5394; }
+.choice.correct { background: #c8e6c9; border-color: #2e7d32; color: #1b5e20; }
+.choice.incorrect { background: #ffcdd2; border-color: #c62828; color: #7f0000; }
+.choice.correct-outline { outline: 3px solid #2e7d32; outline-offset: 1px; background: #e8f5e9; }
+.check-btn { margin-top: 0.5em; padding: 0.5em 1em; font-size: 1em; cursor: pointer; background: #0b5394; color: #fff; border: 1px solid #0b5394; border-radius: 6px; }
+.check-btn:disabled { opacity: 0.6; cursor: default; }
+.point { font-weight: bold; margin-top: 0.5em; }
+.sync-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; max-width: 960px; margin: 0 auto .5rem; padding: .5rem .75rem; border: 1px solid #ddd; border-radius: 8px; background: #f9fafb; font-size: .9rem; }
+.sync-bar button { cursor: pointer; padding: .35rem .75rem; border: 1px solid #222; border-radius: 6px; background: #222; color: #fff; }
+</style>
+</head>
+<body>
+<header>
+<h1>Airway, Respiration &amp; Ventilation — Missed questions</h1>
+<p><a href="https://damonigraham427-ship-it.github.io/nremt2/">← NREMT #2</a></p>
+<p id="count">Loading questions…</p>
+</header>
+<main id="questions"></main>
+<script src="sync.js?v=1"></script>
+<script>
+var STATE_KEY = 'nremt2-state-v2-airway';
+var state = { questions: {}, scrollY: 0 };
+try { var savedState = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); if (savedState && typeof savedState === 'object') { state = savedState; if (!state.questions || typeof state.questions !== 'object') state.questions = {}; if (typeof state.scrollY !== 'number') state.scrollY = 0; } } catch (e) {}
+function mergeState(incoming) {
+  if (!incoming || typeof incoming !== 'object' || !incoming.questions || typeof incoming.questions !== 'object') return;
+  Object.keys(incoming.questions).forEach(function (k) {
+    var inc = incoming.questions[k];
+    if (!inc || typeof inc !== 'object') return;
+    var cur = state.questions[k];
+    if (!cur) { state.questions[k] = { picked: (inc.picked || []).slice(), judged: !!inc.judged, correct: !!inc.correct }; return; }
+    if (inc.judged && !cur.judged) { cur.picked = (inc.picked || []).slice(); cur.judged = true; cur.correct = !!inc.correct; return; }
+    if (!cur.judged && !inc.judged && !cur.picked.length && (inc.picked || []).length) { cur.picked = (inc.picked || []).slice(); }
+  });
+}
+function syncState() {
+  try { var s = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); if (s && typeof s === 'object') mergeState(s); } catch (e) {}
+}
+function saveState() {
+  try { syncState(); localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+function getQState(num) {
+  if (!state.questions[num]) state.questions[num] = { picked: [], judged: false, correct: false };
+  return state.questions[num];
+}
+var allQuestions = [];
+var live = {};
+function getLive(num) {
+  if (!live[num]) live[num] = { picked: [], judged: false, correct: false };
+  return live[num];
+}
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function applyLive(q, article) {
+  var lv = getLive(q.num);
+  var btns = article.querySelectorAll('.choice');
+  btns.forEach(function (btn) {
+    var letter = btn.dataset.letter;
+    btn.classList.remove('correct', 'incorrect', 'correct-outline', 'selected');
+    btn.disabled = !!lv.judged;
+    if (lv.judged) {
+      if (q.answerLetters.indexOf(letter) >= 0 && lv.picked.indexOf(letter) >= 0) btn.classList.add('correct');
+      else if (lv.picked.indexOf(letter) >= 0) btn.classList.add('incorrect');
+      else if (q.answerLetters.indexOf(letter) >= 0) btn.classList.add('correct-outline');
+    } else if (lv.picked.indexOf(letter) >= 0) {
+      btn.classList.add('selected');
+    }
+  });
+  var checkBtn = article.querySelector('.check-btn');
+  if (checkBtn) checkBtn.disabled = !!lv.judged || !lv.picked.length;
+  var pointEl = article.querySelector('.point');
+  if (pointEl) pointEl.hidden = !lv.judged;
+}
+function judgeRedo(q, lv) {
+  var st = getQState(q.num);
+  st.picked = lv.picked.slice();
+  st.judged = true;
+  st.correct = lv.correct;
+  saveState();
+  renderList();
+}
+function onChoice(q, letter, article) {
+  syncState();
+  var lv = getLive(q.num);
+  if (lv.judged) return;
+  if (q.multi) {
+    var i = lv.picked.indexOf(letter);
+    if (i >= 0) lv.picked.splice(i, 1);
+    else lv.picked.push(letter);
+    applyLive(q, article);
+  } else {
+    lv.picked = [letter];
+    lv.judged = true;
+    lv.correct = (q.answerLetters[0] === letter);
+    judgeRedo(q, lv);
+  }
+}
+function onCheck(q, article) {
+  syncState();
+  var lv = getLive(q.num);
+  if (lv.judged || !lv.picked.length) return;
+  lv.judged = true;
+  var pickedSorted = lv.picked.slice().sort();
+  var answerSorted = q.answerLetters.slice().sort();
+  lv.correct = (pickedSorted.length === answerSorted.length && pickedSorted.every(function (v, idx) { return v === answerSorted[idx]; }));
+  judgeRedo(q, lv);
+}
+function buildArticle(q) {
+  var article = document.createElement('article');
+  article.className = 'question';
+  article.id = 'q-' + q.num;
+  var h2 = document.createElement('h2');
+  h2.textContent = 'Q' + q.num + '. ' + q.stem;
+  article.appendChild(h2);
+  var choicesDiv = document.createElement('div');
+  choicesDiv.className = 'choices';
+  q.choices.forEach(function (c) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'choice';
+    btn.dataset.letter = c.letter;
+    btn.innerHTML = '<strong>' + esc(c.letter) + '.</strong> ' + esc(c.text);
+    btn.addEventListener('click', function () { onChoice(q, c.letter, article); });
+    choicesDiv.appendChild(btn);
+  });
+  article.appendChild(choicesDiv);
+  if (q.multi) {
+    var check = document.createElement('button');
+    check.type = 'button';
+    check.className = 'check-btn';
+    check.textContent = 'Check answer';
+    check.disabled = true;
+    check.addEventListener('click', function () { onCheck(q, article); });
+    article.appendChild(check);
+  }
+  var pointEl = document.createElement('p');
+  pointEl.className = 'point';
+  pointEl.textContent = 'Point: ' + q.point;
+  pointEl.hidden = true;
+  article.appendChild(pointEl);
+  return article;
+}
+function renderList() {
+  var y = window.scrollY || 0;
+  var container = document.getElementById('questions');
+  container.innerHTML = '';
+  live = {};
+  var missed = allQuestions.filter(function (q) {
+    var st = state.questions[q.num];
+    return st && st.judged && !st.correct;
+  });
+  document.getElementById('count').textContent = missed.length + (missed.length === 1 ? ' missed question' : ' missed questions');
+  if (!missed.length) {
+    var p = document.createElement('p');
+    p.textContent = 'No missed questions yet.';
+    container.appendChild(p);
+    window.scrollTo(0, 0);
+    return;
+  }
+  missed.forEach(function (q) { container.appendChild(buildArticle(q)); });
+  window.scrollTo(0, y);
+}
+window.addEventListener('storage', function (e) {
+  if (!e || e.key !== STATE_KEY || !e.newValue) return;
+  try { var s = JSON.parse(e.newValue); if (s && typeof s === 'object') { mergeState(s); renderList(); } } catch (err) {}
+});
+fetch('questions.md')
+  .then(function (r) { if (!r.ok) throw new Error('Could not load questions.md (HTTP ' + r.status + ')'); return r.text(); })
+  .then(function (text) {
+    var blocks = text.split(/\n\s*\n/);
+    var questions = [];
+    blocks.forEach(function (block) {
+      var lines = block.split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l.length; });
+      if (!lines.length) return;
+      var head = lines[0].match(/^Q(\d+)\.\s*(.*)$/);
+      if (!head) return;
+      var num = head[1];
+      var stem = head[2];
+      var choices = [];
+      var answer = '';
+      var point = '';
+      var i;
+      for (i = 1; i < lines.length; i++) {
+        var cm = lines[i].match(/^([A-E])\.\s*(.*)$/);
+        if (cm) { choices.push({ letter: cm[1], text: cm[2] }); continue; }
+        var am = lines[i].match(/^Answer:\s*(.*)$/);
+        if (am) { answer = am[1]; continue; }
+        var pm = lines[i].match(/^Point:\s*(.*)$/);
+        if (pm) { point = pm[1]; continue; }
+        if (point) { point += ' ' + lines[i]; }
+        else if (answer) { answer += ' ' + lines[i]; }
+        else if (choices.length) { choices[choices.length - 1].text += ' ' + lines[i]; }
+        else { stem += ' ' + lines[i]; }
+      }
+      if (!choices.length) {
+        var joined = lines.join(' ');
+        var am2 = joined.match(/Answer:\s*([A-E](?:\s*,\s*[A-E])*)/);
+        var pm2 = joined.match(/Point:\s*(.*)$/);
+        if (am2) answer = am2[1];
+        if (pm2) point = pm2[1];
+        var before = joined.split(/\sAnswer:/)[0];
+        var afterHead = before.replace(/^Q\d+\.\s*/, '');
+        var cmAll = afterHead.match(/([A-E])\.\s*([^A-E]+?)(?=\s[A-E]\.\s|$)/g);
+        if (cmAll) {
+          cmAll.forEach(function (piece) {
+            var m = piece.match(/^([A-E])\.\s*(.*)$/);
+            if (m) choices.push({ letter: m[1], text: m[2].trim() });
+          });
+          stem = afterHead.split(/\s[A-E]\.\s/)[0];
+        }
+      }
+      var answerLetters = answer.match(/[A-E]/g) || [];
+      questions.push({ num: num, stem: stem, choices: choices, answer: answer, answerLetters: answerLetters, point: point, multi: answerLetters.length > 1 });
+    });
+    allQuestions = questions;
+    renderList();
+  })
+  .catch(function (err) {
+    document.getElementById('count').textContent = 'Could not load questions: ' + err.message;
+  });
+</script>
+</body>
+</html>
