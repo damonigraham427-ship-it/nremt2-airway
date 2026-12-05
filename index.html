@@ -11,7 +11,7 @@ h1 { font-size: 1.6em; margin: 0 0 0.4em; line-height: 1.3; }
 header p { margin: 0.4em 0; }
 header a { color: #0b5394; }
 #count { font-weight: bold; }
-#progress { max-width: 760px; margin: 0 auto; padding: 0.5em 1em 0; font-weight: bold; } #reset-row { max-width: 760px; margin: 0 auto; padding: 0.5em 1em 0; } #reset-test { padding: 0.5em 1em; font-size: 1em; cursor: pointer; background: #0b5394; color: #fff; border: 1px solid #0b5394; border-radius: 6px; font-family: inherit; }
+#progress { max-width: 760px; margin: 0 auto; padding: 0.5em 1em 0; font-weight: bold; } #reset-row { max-width: 760px; margin: 0 auto; padding: 0.5em 1em 0; } #reset-test { padding: 0.5em 1em; font-size: 1em; cursor: pointer; background: #0b5394; color: #fff; border: 1px solid #0b5394; border-radius: 6px; font-family: inherit; } #reset-confirm { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; z-index: 10; } #reset-confirm[hidden] { display: none; } .reset-confirm-box { background: #fff; border: 1px solid #999; border-radius: 6px; padding: 1.5em; max-width: 420px; margin: 0 1em; } .reset-confirm-box p { margin: 0 0 1em; } #reset-confirm-yes { padding: 0.5em 1em; font-size: 1em; cursor: pointer; background: #0b5394; color: #fff; border: 1px solid #0b5394; border-radius: 6px; font-family: inherit; margin-right: 0.5em; } #reset-confirm-no { padding: 0.5em 1em; font-size: 1em; cursor: pointer; background: #fff; color: #1a1a1a; border: 1px solid #999; border-radius: 6px; font-family: inherit; }
   
 #formats-progress { max-width: 760px; margin: 0 auto; padding: 0.5em 1em 0; font-weight: bold; }
 section#formats { max-width: 760px; margin: 0 auto; padding: 1em; }
@@ -67,7 +67,7 @@ article.question h2 { font-size: 1.15em; margin: 0 0 0.5em; }
 <p><a href="https://study.pocketprep.com/quiz/KpSBjP6fGo">Pocket Prep review page</a>&nbsp;|&nbsp;<a href="https://damonigraham427-ship-it.github.io/exams/exams.html">&larr; Exams</a></p>
 <p id="count">Loading questions&hellip;</p>
 </header>
-<p id="progress">Answered: 0 of 139</p><p id="reset-row"><button id="reset-test" type="button">Reset test</button></p>
+<p id="progress">Answered: 0 of 139</p><p id="reset-row"><button id="reset-test" type="button">Reset test</button></p><div id="reset-confirm" hidden><div class="reset-confirm-box"><p>Reset this test? All your saved answers for this subject will be cleared.</p><button id="reset-confirm-yes" type="button">Reset test</button><button id="reset-confirm-no" type="button">Cancel</button></div></div>
 <main id="questions"></main>
 <section id="formats">
 <h2>New exam formats</h2>
@@ -107,7 +107,7 @@ function syncState() {
 function saveState() {
   try { syncState(); localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}
 }
-document.getElementById('reset-test').addEventListener('click', function () {   if (!confirm('Reset this test? All your saved answers for this subject will be cleared.')) return;   var resetBtn = document.getElementById('reset-test');   resetBtn.disabled = true;   state = { questions: {}, scrollY: 0 };   try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}   var resetStart = Date.now();   var resetTimer = setInterval(function () {     var syncEl = document.getElementById('sync-status');     var synced = syncEl && syncEl.textContent.indexOf('Synced') === 0;     if ((synced && Date.now() - resetStart >= 1600) || Date.now() - resetStart > 7000) {       clearInterval(resetTimer);       location.reload();     }   }, 250); }); function getQState(num) {
+document.getElementById('reset-test').addEventListener('click', function () { document.getElementById('reset-confirm').hidden = false; }); document.getElementById('reset-confirm-yes').addEventListener('click', function () { document.getElementById('reset-confirm').hidden = true; document.getElementById('reset-confirm-yes').disabled = true; var resetBtn = document.getElementById('reset-test'); resetBtn.disabled = true; state = { questions: {}, scrollY: 0 }; try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {} var resetStart = Date.now(); var resetTimer = setInterval(function () { var syncEl = document.getElementById('sync-status'); var synced = syncEl && syncEl.textContent.indexOf('Synced') === 0; if ((synced && Date.now() - resetStart >= 1600) || Date.now() - resetStart > 7000) { clearInterval(resetTimer); location.reload(); } }, 250); }); document.getElementById('reset-confirm-no').addEventListener('click', function () { document.getElementById('reset-confirm').hidden = true; }); function getQState(num) {
   if (!state.questions[num]) state.questions[num] = { picked: [], judged: false, correct: false };
   return state.questions[num];
 }
