@@ -48,8 +48,27 @@ try {
   }
 } catch (e) {}
 try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+var rendered = {};
+function mergeState(incoming) {
+  if (!incoming || typeof incoming !== 'object' || !incoming.questions || typeof incoming.questions !== 'object') return;
+  Object.keys(incoming.questions).forEach(function (k) {
+    var inc = incoming.questions[k];
+    if (!inc || typeof inc !== 'object') return;
+    var cur = state.questions[k];
+    if (!cur) { state.questions[k] = { picked: (inc.picked || []).slice(), judged: !!inc.judged, correct: !!inc.correct }; return; }
+    if (inc.judged && !cur.judged) { cur.picked = (inc.picked || []).slice(); cur.judged = true; cur.correct = !!inc.correct; return; }
+    if (!cur.judged && !inc.judged) {
+      var seen = {}; var merged = [];
+      cur.picked.concat(inc.picked || []).forEach(function (l) { if (!seen[l]) { seen[l] = 1; merged.push(l); } });
+      cur.picked = merged;
+    }
+  });
+}
+function syncState() {
+  try { var s = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); if (s && typeof s === 'object') mergeState(s); } catch (e) {}
+}
 function saveState() {
-  try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}
+  try { syncState(); localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}
 }
 function getQState(num) {
   if (!state.questions[num]) state.questions[num] = { picked: [], judged: false, correct: false };
@@ -67,6 +86,10 @@ function updateProgress() {
 function restoreScroll() {
   if (state.scrollY) window.scrollTo(0, state.scrollY);
 }
+function reapplyAll() {
+  Object.keys(rendered).forEach(function (k) { applyState(rendered[k].q, rendered[k].article); });
+  updateProgress();
+}
 window.addEventListener('scroll', function () {
   state.scrollY = window.scrollY || window.pageYOffset || 0;
   saveState();
@@ -77,14 +100,7 @@ window.addEventListener('beforeunload', function () {
 });
 window.addEventListener('storage', function (e) {
   if (!e || e.key !== STATE_KEY || !e.newValue) return;
-  try {
-    var s = JSON.parse(e.newValue);
-    if (s && typeof s === 'object') {
-      state = s;
-      if (!state.questions || typeof state.questions !== 'object') state.questions = {};
-      if (typeof state.scrollY !== 'number') state.scrollY = 0;
-    }
-  } catch (err) {}
+  try { var s = JSON.parse(e.newValue); if (s && typeof s === 'object') { mergeState(s); reapplyAll(); } } catch (err) {}
 });
 function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -110,6 +126,7 @@ function applyState(q, article) {
   if (checkBtn) checkBtn.disabled = !!qs.judged;
 }
 function onChoice(q, letter, article) {
+  syncState();
   var qs = getQState(q.num);
   if (qs.judged) return;
   if (q.multi) {
@@ -127,6 +144,7 @@ function onChoice(q, letter, article) {
   }
 }
 function onCheck(q, article) {
+  syncState();
   var qs = getQState(q.num);
   if (qs.judged || !qs.picked.length) return;
   qs.judged = true;
@@ -221,6 +239,7 @@ fetch('questions.md')
     pointEl.hidden = true;
     article.appendChild(pointEl);
     container.appendChild(article);
+    rendered[q.num] = { q: q, article: article };
     applyState(q, article);
   });
   updateProgress();
