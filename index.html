@@ -47,6 +47,7 @@ try {
     if (typeof state.scrollY !== 'number') state.scrollY = 0;
   }
 } catch (e) {}
+try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
 function saveState() {
   try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}
 }
@@ -63,15 +64,27 @@ function updateProgress() {
   var el = document.getElementById('progress');
   if (el) el.textContent = 'Answered: ' + answered + ' of ' + totalQuestions;
 }
-var scrollTimer = null;
+function restoreScroll() {
+  if (state.scrollY) window.scrollTo(0, state.scrollY);
+}
 window.addEventListener('scroll', function () {
   state.scrollY = window.scrollY || window.pageYOffset || 0;
-  if (scrollTimer) clearTimeout(scrollTimer);
-  scrollTimer = setTimeout(saveState, 150);
+  saveState();
 }, { passive: true });
 window.addEventListener('beforeunload', function () {
   state.scrollY = window.scrollY || window.pageYOffset || 0;
   saveState();
+});
+window.addEventListener('storage', function (e) {
+  if (!e || e.key !== STATE_KEY || !e.newValue) return;
+  try {
+    var s = JSON.parse(e.newValue);
+    if (s && typeof s === 'object') {
+      state = s;
+      if (!state.questions || typeof state.questions !== 'object') state.questions = {};
+      if (typeof state.scrollY !== 'number') state.scrollY = 0;
+    }
+  } catch (err) {}
 });
 function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -211,9 +224,9 @@ fetch('questions.md')
     applyState(q, article);
   });
   updateProgress();
-  if (state.scrollY) {
-    setTimeout(function () { window.scrollTo(0, state.scrollY); }, 50);
-  }
+  restoreScroll();
+  setTimeout(restoreScroll, 100);
+  setTimeout(restoreScroll, 500);
 })
 .catch(function (err) {
   document.getElementById('count').textContent = 'Could not load questions: ' + err.message;
