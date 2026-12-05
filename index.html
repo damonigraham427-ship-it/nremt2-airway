@@ -26,8 +26,6 @@ article.question h2 { font-size: 1.15em; margin: 0 0 0.5em; }
 .check-btn { margin-top: 0.5em; padding: 0.5em 1em; font-size: 1em; cursor: pointer; background: #0b5394; color: #fff; border: 1px solid #0b5394; border-radius: 6px; }
 .check-btn:disabled { opacity: 0.6; cursor: default; }
 .point { font-weight: bold; margin-top: 0.5em; }
-#missed-section { max-width: 760px; margin: 0 auto; padding: 1em; }
-#missed-section h2 { font-size: 1.3em; border-bottom: 2px solid #333; padding-bottom: 0.3em; }
 </style>
 </head>
 <body>
@@ -38,10 +36,6 @@ article.question h2 { font-size: 1.15em; margin: 0 0 0.5em; }
 </header>
 <p id="progress">Answered: 0 of 139</p>
 <main id="questions"></main>
-<section id="missed-section">
-<h2>Missed questions</h2>
-<div id="missed-list"><p>No missed questions yet.</p></div>
-</section>
 <script>
 var STATE_KEY = 'nremt2-state-v1';
 var state = { questions: {}, scrollY: 0 };
@@ -55,8 +49,6 @@ try {
 } catch (e) {}
 try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
 var rendered = {};
-var allQuestions = [];
-var missedPicked = {};
 function mergeState(incoming) {
   if (!incoming || typeof incoming !== 'object' || !incoming.questions || typeof incoming.questions !== 'object') return;
   Object.keys(incoming.questions).forEach(function (k) {
@@ -86,7 +78,6 @@ function updateProgress() {
   });
   var el = document.getElementById('progress');
   if (el) el.textContent = 'Answered: ' + answered + ' of ' + totalQuestions;
-  renderMissed();
 }
 function restoreScroll() {
   if (state.scrollY) window.scrollTo(0, state.scrollY);
@@ -161,99 +152,6 @@ function onCheck(q, article) {
   applyState(q, article);
   updateProgress();
 }
-function isMissed(q) {
-  var qs = state.questions[q.num];
-  return !!(qs && qs.judged && !qs.correct);
-}
-function applyMissedSelection(q, article) {
-  var picked = missedPicked[q.num] || [];
-  article.querySelectorAll('.choice').forEach(function (btn) {
-    btn.classList.toggle('selected', picked.indexOf(btn.dataset.letter) >= 0);
-    btn.disabled = false;
-  });
-}
-function onMissedChoice(q, letter, article) {
-  syncState();
-  if (q.multi) {
-    var picked = missedPicked[q.num] || (missedPicked[q.num] = []);
-    var i = picked.indexOf(letter);
-    if (i >= 0) picked.splice(i, 1); else picked.push(letter);
-    applyMissedSelection(q, article);
-    return;
-  }
-  var qs = getQState(q.num);
-  qs.picked = [letter];
-  qs.judged = true;
-  qs.correct = (q.answerLetters[0] === letter);
-  saveState();
-  if (rendered[q.num]) applyState(q, rendered[q.num].article);
-  updateProgress();
-}
-function onMissedCheck(q, article) {
-  syncState();
-  var picked = (missedPicked[q.num] || []).slice();
-  if (!picked.length) return;
-  var qs = getQState(q.num);
-  qs.picked = picked;
-  qs.judged = true;
-  var pickedSorted = picked.slice().sort();
-  var answerSorted = q.answerLetters.slice().sort();
-  qs.correct = (pickedSorted.length === answerSorted.length && pickedSorted.every(function (v, idx) { return v === answerSorted[idx]; }));
-  saveState();
-  if (rendered[q.num]) applyState(q, rendered[q.num].article);
-  updateProgress();
-}
-function createMissedArticle(q) {
-  var article = document.createElement('article');
-  article.className = 'question';
-  article.id = 'missed-q-' + q.num;
-  var h2 = document.createElement('h2');
-  h2.textContent = 'Q' + q.num + '. ' + q.stem;
-  article.appendChild(h2);
-  var choicesDiv = document.createElement('div');
-  choicesDiv.className = 'choices';
-  q.choices.forEach(function (c) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'choice';
-    btn.dataset.letter = c.letter;
-    btn.innerHTML = '<strong>' + esc(c.letter) + '.</strong> ' + esc(c.text);
-    btn.addEventListener('click', function () { onMissedChoice(q, c.letter, article); });
-    choicesDiv.appendChild(btn);
-  });
-  article.appendChild(choicesDiv);
-  if (q.multi) {
-    var check = document.createElement('button');
-    check.type = 'button';
-    check.className = 'check-btn';
-    check.textContent = 'Check answer';
-    check.addEventListener('click', function () { onMissedCheck(q, article); });
-    article.appendChild(check);
-  }
-  var pointEl = document.createElement('p');
-  pointEl.className = 'point';
-  pointEl.textContent = 'Point: ' + q.point;
-  pointEl.hidden = true;
-  article.appendChild(pointEl);
-  return article;
-}
-function renderMissed() {
-  var list = document.getElementById('missed-list');
-  if (!list || !allQuestions.length) return;
-  list.innerHTML = '';
-  missedPicked = {};
-  var missed = allQuestions.filter(isMissed);
-  if (!missed.length) {
-    var p = document.createElement('p');
-    p.textContent = 'No missed questions yet.';
-    list.appendChild(p);
-    return;
-  }
-  missed.forEach(function (q) {
-    missedPicked[q.num] = [];
-    list.appendChild(createMissedArticle(q));
-  });
-}
 fetch('questions.md')
 .then(function (r) { if (!r.ok) throw new Error('Could not load questions.md (HTTP ' + r.status + ')'); return r.text(); })
 .then(function (text) {
@@ -303,7 +201,6 @@ fetch('questions.md')
     questions.push({ num: num, stem: stem, choices: choices, answer: answer, answerLetters: answerLetters, point: point, multi: answerLetters.length > 1 });
   });
   totalQuestions = questions.length;
-  allQuestions = questions;
   document.getElementById('count').textContent = questions.length + ' questions';
   var container = document.getElementById('questions');
   questions.forEach(function (q) {
