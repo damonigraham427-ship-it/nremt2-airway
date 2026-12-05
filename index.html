@@ -57,11 +57,7 @@ function mergeState(incoming) {
     var cur = state.questions[k];
     if (!cur) { state.questions[k] = { picked: (inc.picked || []).slice(), judged: !!inc.judged, correct: !!inc.correct }; return; }
     if (inc.judged && !cur.judged) { cur.picked = (inc.picked || []).slice(); cur.judged = true; cur.correct = !!inc.correct; return; }
-    if (!cur.judged && !inc.judged) {
-      var seen = {}; var merged = [];
-      cur.picked.concat(inc.picked || []).forEach(function (l) { if (!seen[l]) { seen[l] = 1; merged.push(l); } });
-      cur.picked = merged;
-    }
+    if (!cur.judged && !inc.judged && !cur.picked.length && (inc.picked || []).length) { cur.picked = (inc.picked || []).slice(); }
   });
 }
 function syncState() {
@@ -107,16 +103,17 @@ function esc(s) {
 }
 function applyState(q, article) {
   var qs = getQState(q.num);
+  var effectivePicked = q.multi ? qs.picked : qs.picked.slice(0, 1);
   var btns = article.querySelectorAll('.choice');
   btns.forEach(function (btn) {
     var letter = btn.dataset.letter;
     btn.classList.remove('correct', 'incorrect', 'correct-outline', 'selected');
     btn.disabled = !!qs.judged;
     if (qs.judged) {
-      if (q.answerLetters.indexOf(letter) >= 0 && qs.picked.indexOf(letter) >= 0) btn.classList.add('correct');
-      else if (qs.picked.indexOf(letter) >= 0) btn.classList.add('incorrect');
+      if (q.answerLetters.indexOf(letter) >= 0 && effectivePicked.indexOf(letter) >= 0) btn.classList.add('correct');
+      else if (effectivePicked.indexOf(letter) >= 0) btn.classList.add('incorrect');
       else if (q.answerLetters.indexOf(letter) >= 0) btn.classList.add('correct-outline');
-    } else if (qs.picked.indexOf(letter) >= 0) {
+    } else if (effectivePicked.indexOf(letter) >= 0) {
       btn.classList.add('selected');
     }
   });
