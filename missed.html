@@ -405,7 +405,7 @@ function buildFormatArticle(q) {
     check.textContent = 'Check answer';
     check.disabled = judged || !isComplete();
     check.addEventListener('click', judge);
-    article.appendChild(check);
+    article.appendChild(check); if (judged) { var resEl = document.createElement('p'); resEl.className = 'fmt-result'; resEl.textContent = judgedCorrect ? 'Correct' : 'Incorrect'; article.appendChild(resEl); if (item.point) { var ptEl = document.createElement('p'); ptEl.className = 'point'; ptEl.textContent = 'Point: ' + item.point; article.appendChild(ptEl); } } article.appendChild(commentBox);
   }
   render();
   return article;
