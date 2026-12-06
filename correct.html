@@ -14,6 +14,12 @@ header a { color: #0b5394; }
 #progress { max-width: 760px; margin: 0 auto; padding: 0.5em 1em 0; font-weight: bold; }
 #reset-row { max-width: 760px; margin: 0 auto; padding: 0.5em 1em 0; }
 #reset-test { padding: 0.5em 1em; font-size: 1em; cursor: pointer; background: #0b5394; color: #fff; border: 1px solid #0b5394; border-radius: 6px; font-family: inherit; }
+#reset-confirm { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; z-index: 10; }
+#reset-confirm[hidden] { display: none; }
+.reset-confirm-box { background: #fff; border: 1px solid #999; border-radius: 6px; padding: 1.5em; max-width: 420px; margin: 0 1em; }
+.reset-confirm-box p { margin: 0 0 1em; }
+#reset-confirm-yes { padding: 0.5em 1em; font-size: 1em; cursor: pointer; background: #0b5394; color: #fff; border: 1px solid #0b5394; border-radius: 6px; font-family: inherit; margin-right: 0.5em; }
+#reset-confirm-no { padding: 0.5em 1em; font-size: 1em; cursor: pointer; background: #fff; color: #1a1a1a; border: 1px solid #999; border-radius: 6px; font-family: inherit; }
 #formats-progress { max-width: 760px; margin: 0 auto; padding: 0.5em 1em 0; font-weight: bold; }
 section#formats { max-width: 760px; margin: 0 auto; padding: 1em; }
 section#formats h2 { font-size: 1.4em; margin: 0 0 0.5em; }
@@ -84,7 +90,7 @@ function mergeState(incoming) {
     var cur = state.questions[k];
     if (!cur) { state.questions[k] = { picked: (inc.picked || []).slice(), judged: !!inc.judged, correct: !!inc.correct }; return; }
     if (inc.judged && !cur.judged) { cur.picked = (inc.picked || []).slice(); cur.judged = true; cur.correct = !!inc.correct; return; }
-    if (!cur.judged && !inc.judged && !cur.picked.length && (inc.picked || []).length) { cur.picked = (inc.picked || []).slice(); }
+    if (!cur.judged && inc.judged && !cur.picked.length && (inc.picked || []).length) { cur.picked = (inc.picked || []).slice(); }
   });
 }
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -114,6 +120,151 @@ function buildArticle(q) {
   article.appendChild(pointEl);
   return article;
 }
+function parseFormats(text) {
+  var items = [];
+  var current = null;
+  var mode = '';
+  text.split(/\r?\n/).forEach(function (raw) {
+    var line = raw.trim();
+    var hm = line.match(/^(OT|BL|DD)(\d+)\.\s*(.*)$/);
+    if (hm) {
+      current = { id: hm[1] + hm[2], kind: hm[1], stem: hm[3], point: '', columns: [], rows: [], pool: [], answerOrder: [], targets: [], items: [] };
+      items.push(current);
+      mode = '';
+      return;
+    }
+    var qm = line.match(/^Q(\d+)\.\s*\[(OPTIONS TABLE|BUILD LIST|DRAG AND DROP - LABEL|DRAG AND DROP)\]\s*(.*)$/);
+    if (qm) {
+      var kind = qm[2] === 'OPTIONS TABLE' ? 'OT' : qm[2] === 'BUILD LIST' ? 'BL' : qm[2] === 'DRAG AND DROP - LABEL' ? 'DDL' : 'DD';
+      current = { id: parseInt(qm[1], 10), kind: kind, label: 'Q' + qm[1], stem: qm[3], point: '', columns: [], rows: [], pool: [], answerOrder: [], targets: [], items: [] };
+      items.push(current);
+      mode = '';
+      return;
+    }
+    if (!current || !line || line.charAt(0) === '#') return;
+    if (line.indexOf('Columns:') === 0) { current.columns = line.slice(8).split('|').map(function (s) { return s.trim(); }).filter(function (s) { return s; }); mode = ''; return; }
+    if (line.indexOf('Labels:') === 0) { current.columns = line.slice(7).split('|').map(function (s) { return s.trim(); }).filter(function (s) { return s; }); mode = ''; return; }
+    if (line === 'Rows:' || line === 'Findings:') { mode = 'rows'; return; }
+    if (line === 'Pool:' || line === 'Options:') { mode = 'pool'; return; }
+    if (line === 'Answer order:') { mode = 'answer'; return; }
+    if (line.indexOf('Targets:') === 0) { current.targets = line.slice(8).split('|').map(function (s) { return s.trim(); }).filter(function (s) { return s; }); mode = ''; return; }
+    if (line === 'Items:') { mode = 'items'; return; }
+    if (line.indexOf('Point:') === 0) { current.point = line.slice(6).trim(); mode = ''; return; }
+    var bm = line.match(/^-\s+(.*)$/);
+    if (bm) {
+      var parts = bm[1].split('=>');
+      var txt = parts[0].trim();
+      var ans = parts.length > 1 ? parts[1].trim() : '';
+      if (mode === 'rows') { current.rows.push({ text: txt, answer: ans }); }
+      else if (mode === 'pool') { current.pool.push(txt); }
+      else if (mode === 'items') { current.items.push({ text: txt, target: ans }); }
+      else if (ans) {
+        if (current.kind === 'DD') current.items.push({ text: txt, target: ans });
+        else current.rows.push({ text: txt, answer: ans });
+      } else if (current.kind === 'BL') { current.pool.push(txt); }
+      return;
+    }
+    var nm = line.match(/^\d+\.\s+(.*)$/);
+    if (nm && mode === 'answer') { current.answerOrder.push(nm[1].trim()); return; }
+    current.stem += ' ' + line;
+  });
+  items.forEach(function (item) {
+    if ((item.kind === 'OT' || item.kind === 'DDL') && !item.columns.length) {
+      item.columns = [];
+      item.rows.forEach(function (row) { if (item.columns.indexOf(row.answer) < 0) item.columns.push(row.answer); });
+    }
+    if (item.kind === 'DD' && !item.targets.length) {
+      item.targets = [];
+      item.items.forEach(function (it) { if (item.targets.indexOf(it.target) < 0) item.targets.push(it.target); });
+    }
+    item.shuffledPool = item.pool.slice();
+  });
+  return items;
+}
+function formatKindLabel(kind) {
+  if (kind === 'OT') return 'Options table';
+  if (kind === 'BL') return 'Build list';
+  if (kind === 'DDL') return 'Drag and drop — label';
+  return 'Drag and drop';
+}
+function buildFormatArticle(q) {
+  var item = q.fmt;
+  var article = document.createElement('article');
+  article.className = 'question';
+  article.id = 'q-' + q.num;
+  var h2 = document.createElement('h2');
+  h2.textContent = 'Q' + q.num + '. ' + item.stem;
+  article.appendChild(h2);
+  var kindEl = document.createElement('p');
+  kindEl.textContent = formatKindLabel(item.kind);
+  article.appendChild(kindEl);
+  if (item.kind === 'OT' || item.kind === 'DDL') {
+    item.rows.forEach(function (row) {
+      var rowDiv = document.createElement('div');
+      rowDiv.className = 'fmt-row';
+      var rp = document.createElement('p');
+      rp.textContent = row.text;
+      rowDiv.appendChild(rp);
+      var opts = document.createElement('div');
+      opts.className = 'fmt-opts';
+      item.columns.forEach(function (col) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'fmt-opt';
+        btn.textContent = col;
+        btn.disabled = true;
+        if (col === row.answer) btn.classList.add('correct');
+        opts.appendChild(btn);
+      });
+      rowDiv.appendChild(opts);
+      article.appendChild(rowDiv);
+    });
+  } else if (item.kind === 'BL') {
+    var listLabel = document.createElement('p');
+    listLabel.textContent = 'Correct order:';
+    article.appendChild(listLabel);
+    var ol = document.createElement('ol');
+    ol.className = 'fmt-list';
+    item.answerOrder.forEach(function (txt) {
+      var li = document.createElement('li');
+      li.className = 'correct';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = txt;
+      btn.disabled = true;
+      li.appendChild(btn);
+      ol.appendChild(li);
+    });
+    article.appendChild(ol);
+  } else if (item.kind === 'DD') {
+    item.targets.forEach(function (target) {
+      var box = document.createElement('div');
+      box.className = 'fmt-box';
+      var bh = document.createElement('h3');
+      bh.textContent = target;
+      box.appendChild(bh);
+      item.items.forEach(function (it) {
+        if (it.target !== target) return;
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'fmt-chip correct';
+        chip.textContent = it.text;
+        chip.disabled = true;
+        box.appendChild(chip);
+      });
+      article.appendChild(box);
+    });
+  }
+  var result = document.createElement('p');
+  result.className = 'fmt-result';
+  result.textContent = 'Correct';
+  article.appendChild(result);
+  var pointEl = document.createElement('p');
+  pointEl.className = 'point';
+  pointEl.textContent = 'Point: ' + item.point;
+  article.appendChild(pointEl);
+  return article;
+}
 function renderList() {
   var container = document.getElementById('questions');
   container.innerHTML = '';
@@ -128,30 +279,42 @@ function renderList() {
     container.appendChild(p);
     return;
   }
-  correct.forEach(function (q) { container.appendChild(buildArticle(q)); });
+  correct.forEach(function (q) {
+    if (q.fmt) container.appendChild(buildFormatArticle(q));
+    else container.appendChild(buildArticle(q));
+  });
 }
 window.addEventListener('storage', function (e) {
   if (!e || e.key !== STATE_KEY || !e.newValue) return;
   try { var s = JSON.parse(e.newValue); if (s && typeof s === 'object') { mergeState(s); renderList(); } } catch (err) {}
 });
+window.__nremtSyncOnState = function (cloud) { if (cloud) { mergeState(cloud); renderList(); } };
 fetch('questions.md')
   .then(function (r) { if (!r.ok) throw new Error('Could not load questions.md (HTTP ' + r.status + ')'); return r.text(); })
   .then(function (text) {
     var blocks = text.split(/\n\s*\n/);
     var questions = [];
     blocks.forEach(function (block) {
-      var lines = block.split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l.length; });
+      var lines = block.split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l.length > 0; });
       if (!lines.length) return;
       var head = lines[0].match(/^Q(\d+)\.\s*(.*)$/);
       if (!head) return;
       var num = head[1];
       var stem = head[2];
+      if (/^\[(OPTIONS TABLE|BUILD LIST|DRAG AND DROP - LABEL|DRAG AND DROP)\]/.test(stem)) {
+        var fmtItems = parseFormats(block);
+        if (fmtItems.length) {
+          var fi = fmtItems[0];
+          questions.push({ num: num, stem: fi.stem, point: fi.point, fmt: fi });
+        }
+        return;
+      }
       var choices = [];
       var answer = '';
       var point = '';
       var i;
       for (i = 1; i < lines.length; i++) {
-        var cm = lines[i].match(/^([A-E])\.\s*(.*)$/);
+        var cm = lines[i].match(/^([A-E])\)\s*(.*)$/);
         if (cm) { choices.push({ letter: cm[1], text: cm[2] }); continue; }
         var am = lines[i].match(/^Answer:\s*(.*)$/);
         if (am) { answer = am[1]; continue; }
@@ -168,16 +331,16 @@ fetch('questions.md')
         var pm2 = joined.match(/Point:\s*(.*)$/);
         if (am2) answer = am2[1];
         if (pm2) point = pm2[1];
-        var before = joined.split(/\sAnswer:/)[0];
+        var before = joined.split(/Answer:/)[0];
         var afterHead = before.replace(/^Q\d+\.\s*/, '');
-        var cmAll = afterHead.match(/([A-E])\.\s*([^A-E]+?)(?=\s[A-E]\.\s|$)/g);
+        var cmAll = afterHead.match(/([A-E])\.\s*([^\[A-E]+?)(?=\s*[A-E]\.\s|$)/g);
         if (cmAll) {
           cmAll.forEach(function (piece) {
             var m = piece.match(/^([A-E])\.\s*(.*)$/);
             if (m) choices.push({ letter: m[1], text: m[2].trim() });
           });
-          stem = afterHead.split(/\s[A-E]\.\s/)[0];
         }
+        stem = afterHead.split(/\s[A-E]\.\s/)[0];
       }
       var answerLetters = answer.match(/[A-E]/g) || [];
       questions.push({ num: num, stem: stem, choices: choices, answer: answer, answerLetters: answerLetters, point: point, multi: answerLetters.length > 1 });
